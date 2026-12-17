@@ -464,3 +464,12 @@
 "terminalHelp.body" = "Install the mreditor command once with:\n\n%@\n\nUsage:\n  tail -f app.log | mreditor → watch a live log as it streams\n  kubectl logs -f pod | mreditor → same\n  mreditor app.log.gz → gzip opens as is\n\nWhile it streams, press ⌘F and type a word\nto narrow to matching lines.\nRunning | mreditor again adds a tab to the open window.\n\nTo use it as $EDITOR (git commit and so on):\n  git config --global core.editor \"mreditor --wait\"\nThe caller waits until you close the tab or quit MrEditor.";
 "terminalHelp.copy" = "Copy the install command";
 "terminalHelp.close" = "Close";
+"menu.format.unwrapLines" = "Unwrap Lines";
+"toolbox.lines" = "Lines";
+"toolbox.case" = "Case";
+"toolbox.encoding" = "Encoding";
+"toolbox.dateTime" = "Date & Time";
+"toolbox.japanese" = "Japanese";
+"menu.format.openToolbox" = "Open Format Toolbox";
+"toolbox.title" = "Toolbox";
+"toolbox.hint" = "Select text, then click";

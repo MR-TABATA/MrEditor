@@ -178,3 +178,30 @@ final class TextTransformsTests: XCTestCase {
         XCTAssertEqual(TextTransform.numberLines.apply(""), "1\t")   // 空1行に連番
     }
 }
+
+/// 「折り返しをほどく」。
+final class UnwrapLinesTests: XCTestCase {
+    private func unwrap(_ s: String) -> String? { TextTransform.unwrapLines.apply(s) }
+
+    func testJoinsWrappedLinesAndKeepsParagraphs() {
+        XCTAssertEqual(unwrap("  one two\n  three.\n\n  four\n  five.\n"), "one two three.\n\nfour five.\n")
+    }
+    func testNoSpaceBetweenJapanese() {
+        XCTAssertEqual(unwrap("　これは日本語の\n  折り返しです。"), "これは日本語の折り返しです。")
+    }
+    func testSpaceBetweenJapaneseAndLatin() {
+        XCTAssertEqual(unwrap("これは\nAPI"), "これは API")
+    }
+    func testSpaceBetweenLatinAndJapanese() {
+        XCTAssertEqual(unwrap("API\nの説明"), "API の説明")
+    }
+    func testNoSpaceAroundJapaneseSymbolsAndRareKanji() {
+        for edge in ["…", "‥", "―", "—", "①", "﨑", "𠮷"] {
+            XCTAssertEqual(unwrap("そして\(edge)\nしかし"), "そして\(edge)しかし", edge)
+            XCTAssertEqual(unwrap("そして\n\(edge)しかし"), "そして\(edge)しかし", edge)
+        }
+    }
+    func testKeepsCrlf() {
+        XCTAssertEqual(unwrap("  a\r\n  b\r\n\r\n  c\r\n"), "a b\r\n\r\nc\r\n")
+    }
+}
