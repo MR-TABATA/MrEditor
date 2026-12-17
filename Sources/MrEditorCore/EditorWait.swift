@@ -3,7 +3,7 @@ import AppKit
 /// `mreditor --wait <file>...` —— `$EDITOR` として呼ばれたとき、**タブを閉じるまで戻らない**ための仕組み。
 ///
 /// `git commit` や `crontab -e` は、`$EDITOR` が終わるまで待ち、戻ったらファイルを読み直す。
-/// 設計: `~/Git/Spec/MrEditor/editor-wait/design.md`。
+/// 設計: `~/Git/Dock/spec/MrEditor/editor-wait/design.md`。
 ///
 /// - 待つ側（CLI）は、**GUI を作らない別プロセス**。アプリ本体が待ち手を兼ねると、初回起動のとき、
 ///   アプリが終わるまで呼び出し元が戻らなくなる。
