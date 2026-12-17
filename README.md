@@ -279,6 +279,8 @@ See [docs/ARCHITECTURE_v0.1.md](docs/ARCHITECTURE_v0.1.md) for the full design.
   Best for config and API-response JSON (small files); large logs use NDJSON above.
 
 **Text toolbox (new in 1.5)** — the **Format** menu, acting on the current selection (one undo each)
+- **Unwrap Lines (since 1.33)**: strips leading and trailing spaces and rejoins wrapped lines, keeping blank lines.
+- **Toolbox (since 1.33, ⌥⌘T)**: the format operations in a small window you can keep open.
 - **Case**: UPPER / lower / Title Case / tOGGLE cASE.
 - **Encode / decode**: URL, Base64, and HTML entities (decoders leave invalid input untouched).
 - **Line ops**: sort (ascending / descending), remove duplicate lines (keeps first-seen order),
@@ -341,7 +343,7 @@ python3 scripts/gen_testdata.py --encoding-set --out-dir testdata/   # UTF-8 / S
 python3 scripts/gen_testdata.py --size 10G --jp --out testdata/test_10gb.log
 ```
 
-Build a distributable disk image (`.build/MrEditor-1.32.1.dmg`):
+Build a distributable disk image (`.build/MrEditor-1.33.0.dmg`):
 
 ```sh
 sh scripts/make_dmg.sh
@@ -433,6 +435,7 @@ vmmap $(pgrep -x MrEditor) | grep test_10gb.log     # → 10.0G  9.1G  0K  (vsiz
 - **1.16.0 — Close the wrong tab a moment too soon, and the only way back was File ▸ Open, typing the path from memory.** **`⇧⌘T` reopens the file you just closed.** Closed documents are kept on a stack, most recent last; each press pops one and opens it, going further back the more you press. A document still untitled (never saved to a path) is not pushed — there is nothing on disk to reopen ✅ (1.16.0)
 - **1.17.0 — Copy something new, and the one before it is gone.** Paste in the wrong place and the only way back was switching to whatever app you copied it from and doing it again. **Edit ▸ Clipboard History** (and an optional toolbar button) lists recent copies — pick one and it pastes right there. **Nothing is written to disk**, and anything a password manager marks concealed (`org.nspasteboard.ConcealedType`) is never recorded ✅ (1.17.0)
 - **1.18.0 — AI diagnose already promised the key never leaves your Mac, but anyone unwilling to hand a key to the cloud at all still had nowhere to point it.** **BYOK now includes local Ollama** (Preferences ▸ AI) — pick it and no key, and no request, ever leaves the machine. Also added: **recent searches** in the search bar (pick a past query from a menu), and **Markdown/major-language syntax highlighting** (headings, emphasis, code, links; comments, strings, numbers, keywords — Python/Swift/JS/Shell/YAML/JSON/SQL/CSS/Java/PHP/Go/Ruby/Perl). Fixed a bug where reopening the search bar while filtering left Replace looking enabled when it silently did nothing — the read-only banner now says why ✅ (1.18.0)
+- **1.33.0 — Format toolbox (⌥⌘T) and Unwrap Lines.** Format operations now sit in a small window you can keep open, and the Format menu is grouped into submenus. Unwrap Lines strips the leading and trailing spaces picked up by copy and paste and rejoins wrapped lines, keeping paragraph breaks (no space is inserted between Japanese characters). ⌘Z now removes the guides drawn by Align to Column Guides.
 - **1.32.1 — Fix: `mreditor` started through its symlink (`/usr/local/bin/mreditor`) could not find the running app.** In 1.32.0, `mreditor --wait` returned "MrEditor has quit" at once, and `mreditor file` / `| mreditor` opened a second app instead of handing off to the running one. The running app is now found from the command's real path. **Help ▸ Use from Terminal…** also shows the `$EDITOR` setting.
 - **1.32.0 — Use MrEditor as `$EDITOR`: `mreditor --wait`.** `git commit` and similar tools open the file in MrEditor and wait until you close the tab or quit MrEditor (`⌘S` alone does not release them). Closing without saving returns 0; bad paths and a crash return 1; `Ctrl-C` returns 130. A banner at the bottom left shows the caller is waiting.
 - **1.31.1 — `mreditor file` in a terminal now hands off to the running app.** Until now, a second MrEditor started even when one was already running. If one is running, the file opens there and the window comes to the front; a bare `mreditor` just brings it forward. If the running app does not answer for 5 seconds, nothing is opened (so the same file is never opened twice) and the reason is printed.
