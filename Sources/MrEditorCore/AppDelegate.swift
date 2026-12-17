@@ -331,6 +331,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         windowController?.applyActiveTextTransform(t)
     }
 
+    private var toolbox: ToolboxWindowController?
+
+    @objc private func openToolbox(_ sender: Any?) {
+        if toolbox == nil { toolbox = ToolboxWindowController(sections: toolboxSections()) }
+        // 開いていれば閉じる（同じキーで出し入れする）。
+        if toolbox?.window?.isVisible == true { toolbox?.close() }
+        else { toolbox?.show(beside: windowController?.window) }
+    }
+
+    private func toolboxSections() -> [ToolboxWindowController.Section] {
+        func items(_ transforms: [TextTransform]) -> [ToolboxWindowController.Item] {
+            transforms.map { t in
+                .init(title: L(t.localizationKey)) { [weak self] in
+                    self?.windowController?.applyActiveTextTransform(t)
+                }
+            }
+        }
+        let extras: [ToolboxWindowController.Item] = [
+            .init(title: L("menu.format.numberLines")) { [weak self] in
+                self?.windowController?.numberActiveSelectionLines()
+            },
+            .init(title: L("menu.format.splitLines")) { [weak self] in
+                self?.windowController?.splitActiveSelectionIntoLines()
+            },
+            .init(title: L("menu.alignToColumnGuides")) { [weak self] in
+                self?.windowController?.alignActiveToColumnGuides()
+            },
+            .init(title: L("menu.format.filter")) { [weak self] in
+                self?.windowController?.filterActiveSelectionThroughCommand()
+            },
+        ]
+        return [
+            .init(title: L("toolbox.lines"), items: items(TextTransform.lineGroup) + extras),
+            .init(title: L("toolbox.case"), items: items(TextTransform.caseGroup)),
+            .init(title: L("toolbox.encoding"), items: items(TextTransform.encodingGroup)),
+            .init(title: L("toolbox.dateTime"), items: items(TextTransform.dateTimeGroup)),
+            .init(title: L("toolbox.japanese"), items: items(TextTransform.dakutenGroup)),
+        ]
+    }
+
     @objc private func filterThroughCommand(_ sender: Any?) {
         windowController?.filterActiveSelectionThroughCommand()
     }
@@ -847,24 +887,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         mainMenu.addItem(formatMenuItem)
         let formatMenu = NSMenu(title: L("menu.format"))
         formatMenuItem.submenu = formatMenu
-        func addTransformItems(_ transforms: [TextTransform]) {
+        // 分類ごとのサブメニュー（全部を並べると長すぎる）。
+        func addSubmenu(_ titleKey: String, _ transforms: [TextTransform]) -> NSMenu {
+            let parent = NSMenuItem(title: L(titleKey), action: nil, keyEquivalent: "")
+            let sub = NSMenu(title: L(titleKey))
             for t in transforms {
                 let it = NSMenuItem(title: L(t.localizationKey),
                                     action: #selector(applyTextTransform(_:)), keyEquivalent: "")
                 it.tag = t.rawValue
                 it.target = self
-                formatMenu.addItem(it)
+                sub.addItem(it)
             }
+            parent.submenu = sub
+            formatMenu.addItem(parent)
+            return sub
         }
-        addTransformItems(TextTransform.caseGroup)        // 大文字/小文字/…
-        formatMenu.addItem(.separator())
-        addTransformItems(TextTransform.encodingGroup)    // URL/Base64/HTML エンコード・デコード
-        formatMenu.addItem(.separator())
-        addTransformItems(TextTransform.dateTimeGroup)    // UNIX時刻 ⇄ 日時変換
-        formatMenu.addItem(.separator())
-        addTransformItems(TextTransform.lineGroup)        // 行ソート/重複削除/重複抽出/空行削除/逆順/字下げ/字上げ/タブ⇄スペース
-        formatMenu.addItem(.separator())
-        addTransformItems(TextTransform.dakutenGroup)     // 分離した濁点・半濁点を直す（PDF・Mac のファイル名由来）
+        let lineMenu = addSubmenu("toolbox.lines", TextTransform.lineGroup)
+        _ = addSubmenu("toolbox.case", TextTransform.caseGroup)
+        _ = addSubmenu("toolbox.encoding", TextTransform.encodingGroup)
+        _ = addSubmenu("toolbox.dateTime", TextTransform.dateTimeGroup)
+        _ = addSubmenu("toolbox.japanese", TextTransform.dakutenGroup)
+        lineMenu.addItem(.separator())
         formatMenu.addItem(.separator())
         // 桁ガイドの割り付けに全行を揃える（1 行目を Tab で整えたら、残りをこれで）。
         // ⌥Tab。**Tab＝この行、⌥Tab＝全行**——手がキーボードにあるうちに済ませられる。
@@ -878,11 +921,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let numberItem = NSMenuItem(title: L("menu.format.numberLines"),
                                     action: #selector(numberLines(_:)), keyEquivalent: "")
         numberItem.target = self
-        formatMenu.addItem(numberItem)
+        lineMenu.addItem(numberItem)
         let splitItem = NSMenuItem(title: L("menu.format.splitLines"),
                                    action: #selector(splitLines(_:)), keyEquivalent: "")
         splitItem.target = self
-        formatMenu.addItem(splitItem)
+        lineMenu.addItem(splitItem)
         formatMenu.addItem(.separator())
         // 選択を外部コマンドに通して置換（sort / jq / sed … その場フィルタ）。
         let filterItem = NSMenuItem(title: L("menu.format.filter"),
@@ -890,6 +933,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         filterItem.keyEquivalentModifierMask = [.command, .option]
         filterItem.target = self
         formatMenu.addItem(filterItem)
+        formatMenu.addItem(.separator())
+        let toolboxItem = NSMenuItem(title: L("menu.format.openToolbox"),
+                                     action: #selector(openToolbox(_:)), keyEquivalent: "t")
+        toolboxItem.keyEquivalentModifierMask = [.command, .option]
+        toolboxItem.target = self
+        formatMenu.addItem(toolboxItem)
 
         // 表示メニュー（末尾追従）
         let viewMenuItem = NSMenuItem()

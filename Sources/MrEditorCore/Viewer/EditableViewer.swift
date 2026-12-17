@@ -559,9 +559,11 @@ final class EditableViewer: NSView, DocumentPane, NSTextViewDelegate {
             guard starts.count >= 2 else { return false }
             // 1 桁目は切れ目ではない（そこは最初の項目の先頭）。線を引くと本文の左端に
             // 縦棒が立って邪魔になるだけなので落とす。
+            let before = (textView.columnGuides, columnRulerOn)
             textView.columnGuides = ColumnGuides(starts.filter { $0 > 1 })
             columnGuidesChanged()
             if !columnRulerOn { setColumnRulerVisible(true) }   // 引いた線が見えるように
+            registerGuideUndo(before)   // ⌘Z で線とルーラーも戻す
         }
         let guides = textView.columnGuides
         let text = textView.string as NSString
@@ -578,6 +580,18 @@ final class EditableViewer: NSView, DocumentPane, NSTextViewDelegate {
         invalidateLineIndex()
         emitState()
         return true
+    }
+
+    /// 「揃える」が自動で引いた線とルーラーを、取り消し（やり直し）できるようにする。
+    /// 本文も書き換わったときは、同じ回のイベントなので ⌘Z 1 回でまとめて戻る。
+    private func registerGuideUndo(_ state: (ColumnGuides, Bool)) {
+        paneUndoManager.registerUndo(withTarget: self) { viewer in
+            let current = (viewer.textView.columnGuides, viewer.columnRulerOn)
+            viewer.textView.columnGuides = state.0
+            viewer.columnGuidesChanged()
+            viewer.setColumnRulerVisible(state.1)
+            viewer.registerGuideUndo(current)
+        }
     }
 
     /// Tab の詰め／削りを 1 アンドゥで行う（普通の編集として積む）。
@@ -2004,6 +2018,7 @@ extension EditableViewer {
     var _testSearchInvalid: Bool { searchInvalid }
     /// アンドゥ 1 回。自動グループ（groupsByEvent）はイベントループの一巡で閉じるので、
     /// テストでは先にループを回してから戻す。
+    func _testRedo() { textView.undoManager?.redo() }
     func _testUndo() {
         RunLoop.current.run(until: Date().addingTimeInterval(0.05))
         textView.undoManager?.undo()

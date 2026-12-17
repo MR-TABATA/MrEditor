@@ -34,6 +34,8 @@ enum TextTransform: Int, CaseIterable {
     case dateToUnixTimestamp
     // 文字の正規化（既存の rawValue をずらさないよう、末尾に足す）
     case composeDakuten
+    // 折り返しをほどく（同じく末尾に足す）
+    case unwrapLines
 
     /// ケース変換グループ（書式メニューの第1グループ）。
     static let caseGroup: [TextTransform] = [.uppercase, .lowercase, .titlecase, .togglecase]
@@ -44,6 +46,7 @@ enum TextTransform: Int, CaseIterable {
     /// 行操作グループ（第4グループ）。連番はパラメータを取るのでメニューでは
     /// ダイアログ付きの別項目（`LineNumberer`）にしてあり、ここには並べない。
     static let lineGroup: [TextTransform] = [
+        .unwrapLines,
         .sortAscending, .sortDescending,
         .uniqueLines, .duplicateLinesOnly, .removeEmptyLines,
         .reverseLines, .joinLines,
@@ -86,6 +89,7 @@ enum TextTransform: Int, CaseIterable {
         case .unixTimestampToDate: return "menu.format.unixTimestampToDate"
         case .dateToUnixTimestamp: return "menu.format.dateToUnixTimestamp"
         case .composeDakuten:      return "menu.format.composeDakuten"
+        case .unwrapLines:         return "menu.format.unwrapLines"
         }
     }
 
@@ -124,6 +128,7 @@ enum TextTransform: Int, CaseIterable {
         case .unixTimestampToDate: return Self.unixTimestampToDate(s)
         case .dateToUnixTimestamp: return Self.dateToUnixTimestamp(s)
         case .composeDakuten:      return Self.composeDakuten(s)
+        case .unwrapLines:         return Self.unwrapLines(s)
         }
     }
 
@@ -365,6 +370,51 @@ enum TextTransform: Int, CaseIterable {
                 return res
             }
         }
+    }
+
+    // MARK: - 折り返しをほどく
+
+    /// 行頭・行末の空白を取り、段落の中の改行をつなぐ。**空行（段落の区切り）は残す。**
+    /// 英語は半角スペース 1 つでつなぎ、日本語どうしの間には何も入れない。
+    private static func unwrapLines(_ s: String) -> String {
+        let crlf = s.contains("\r\n")
+        var lines = s.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        let trailing = lines.count > 1 && lines.last == ""
+        if trailing { lines.removeLast() }
+        var out: [String] = []
+        var paragraph = ""
+        for raw in lines {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty {
+                if !paragraph.isEmpty { out.append(paragraph); paragraph = "" }
+                out.append("")
+            } else if paragraph.isEmpty {
+                paragraph = line
+            } else {
+                let japanese = isJapanese(paragraph.unicodeScalars.last) && isJapanese(line.unicodeScalars.first)
+                paragraph += (japanese ? "" : " ") + line
+            }
+        }
+        if !paragraph.isEmpty { out.append(paragraph) }
+        let result = out.joined(separator: "\n") + (trailing ? "\n" : "")
+        return crlf ? result.replacingOccurrences(of: "\n", with: "\r\n") : result
+    }
+
+    private static let japaneseRanges: [ClosedRange<UInt32>] = [
+        0x2014...0x2015,    // — ―
+        0x2025...0x2026,    // ‥ …
+        0x2460...0x24FF,    // ① などの丸数字
+        0x3001...0x30FF,    // 句読点・かな
+        0x3400...0x9FFF,    // 漢字
+        0xF900...0xFAFF,    // 互換漢字（﨑 など）
+        0xFF00...0xFFEF,    // 全角の英数・記号
+        0x20000...0x3FFFF,  // 追加面の漢字（𠮷 など）
+    ]
+
+    /// かな・漢字・全角の記号（間に空白を入れない文字）。
+    private static func isJapanese(_ u: Unicode.Scalar?) -> Bool {
+        guard let v = u?.value else { return false }
+        return japaneseRanges.contains { $0.contains(v) }
     }
 
     // MARK: - 日時・時刻変換

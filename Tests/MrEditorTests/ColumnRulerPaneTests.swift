@@ -21,6 +21,49 @@ final class ColumnRulerPaneTests: XCTestCase {
         return v
     }
 
+    // MARK: - 「揃える」が引いた線は ⌘Z で戻る
+
+    func testUndoRemovesGuidesDrawnByAlign() {
+        // 区切りのある行と無い行。本文が変わるかどうかに関係なく、線は ⌘Z で消える。
+        let v = smallPane("aaa  bbb\ncccccc  d\n")
+        v.alignToColumnGuides()
+        XCTAssertTrue(v.hasColumnGuides)
+        XCTAssertTrue(v.columnRulerVisible)
+        v._testUndo()
+        XCTAssertFalse(v.hasColumnGuides)
+        XCTAssertFalse(v.columnRulerVisible)
+    }
+
+    func testUndoRestoresTextInOneStepAndRedoBringsGuidesBack() {
+        let original = "aaa  bbb\ncccccc  d\n"
+        let v = smallPane(original)
+        v.alignToColumnGuides()
+        let aligned = v._testText
+        XCTAssertNotEqual(aligned, original)
+
+        v._testUndo()
+        XCTAssertEqual(v._testText, original)
+        XCTAssertFalse(v.hasColumnGuides)
+
+        v._testRedo()
+        XCTAssertEqual(v._testText, aligned)
+        XCTAssertTrue(v.hasColumnGuides)
+        XCTAssertTrue(v.columnRulerVisible)
+
+        v._testUndo()
+        XCTAssertFalse(v.hasColumnGuides)
+        XCTAssertFalse(v.columnRulerVisible)
+    }
+
+    func testUndoKeepsRulerThatWasAlreadyVisible() {
+        let v = smallPane("aaa  bbb\ncccccc  d\n")
+        v.setColumnRulerVisible(true)
+        v.alignToColumnGuides()
+        v._testUndo()
+        XCTAssertFalse(v.hasColumnGuides)
+        XCTAssertTrue(v.columnRulerVisible)
+    }
+
     // MARK: - 両ペインとも対応している
 
     func testBothPanesSupportColumnRuler() {
